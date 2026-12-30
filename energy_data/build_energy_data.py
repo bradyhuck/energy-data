@@ -48,35 +48,62 @@ def log(*a):
     print(*a, flush=True)
 
 
+ROUTES = ["petroleum/sum/sndw", "petroleum/stoc/wstk", "petroleum/cons/wpsup", "petroleum/pnp/wiup", "petroleum/pri/gnd", "petroleum/pri/spt"]
+UAS = [
+    {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
+     "Accept": "application/json,text/plain,*/*", "Accept-Language": "en-US,en;q=0.9"},
+    UA,
+]
+
+
+def _fetch(url, key):
+    """One URL, trying a browser-style header set first. Returns (status, json or None, body text)."""
+    last = (0, None, "")
+    for hdr in UAS:
+        for i in range(3):
+            try:
+                req = urllib.request.Request(url, headers=hdr)
+                with urllib.request.urlopen(req, timeout=60) as r:
+                    txt = r.read().decode("utf-8", "replace")
+                    return (200, json.loads(txt), txt)
+            except urllib.error.HTTPError as e:
+                try:
+                    body = e.read().decode("utf-8", "replace")[:300].replace(key, "[key]")
+                except Exception:
+                    body = ""
+                last = (e.code, None, body)
+                if e.code in (400, 401, 403, 404):
+                    break
+                time.sleep(5 * (i + 1))
+            except Exception as e:
+                last = (0, None, type(e).__name__)
+                time.sleep(5 * (i + 1))
+    return last
+
+
 def api_get(sid, key, local_dir):
     if local_dir:
         p = os.path.join(local_dir, f"PET_{sid}_W.json")
         if not os.path.exists(p):
             return None
         return json.load(open(p))
-    url = API.format(sid=sid) + "?api_key=" + key + "&length=5000"
-    for i in range(5):
-        try:
-            req = urllib.request.Request(url, headers=UA)
-            with urllib.request.urlopen(req, timeout=60) as r:
-                return json.loads(r.read().decode("utf-8", "replace"))
-        except urllib.error.HTTPError as e:
-            if e.code in (401, 403):
-                try:
-                    body = e.read().decode("utf-8", "replace")[:300].replace(key, "[key]")
-                except Exception:
-                    body = ""
-                raise Fail(f"EIA API refused the request (HTTP {e.code}) for {sid}; key length {len(key)}; EIA said: {body}", 2)
-            if e.code == 404:
-                return None
-            if i == 4:
-                raise Fail(f"EIA API error HTTP {e.code} for {sid}", 2)
-            time.sleep(5 * (i + 1))
-        except Exception as e:
-            if i == 4:
-                raise Fail(f"EIA API request failed for {sid}: {type(e).__name__}", 2)
-            time.sleep(5 * (i + 1))
-    return None
+    st, js, body = _fetch(API.format(sid=sid) + "?api_key=" + key + "&length=5000", key)
+    if st == 200 and js is not None:
+        return js
+    first = (st, body)
+    # fallback: the standard v2 routes, which use the same series ids
+    for route in ROUTES:
+        url = ("https://api.eia.gov/v2/" + route + "/data/?api_key=" + key + "&frequency=weekly&data[0]=value&facets[series][]=" + sid
+               + "&sort[0][column]=period&sort[0][direction]=desc&length=5000")
+        st2, js2, body2 = _fetch(url, key)
+        if st2 == 200 and js2 and (js2.get("response", {}).get("data") or []):
+            log(f"{sid}: read from {route} (the seriesid route returned HTTP {first[0]})")
+            return js2
+    if first[0] in (401, 403):
+        raise Fail(f"EIA API refused the request (HTTP {first[0]}) for {sid}; key length {len(key)}; EIA said: {first[1]}", 2)
+    if first[0] == 404:
+        return None
+    raise Fail(f"EIA API error HTTP {first[0]} for {sid}", 2)
 
 
 def parse(sid, payload):
