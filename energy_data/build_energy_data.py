@@ -55,28 +55,31 @@ ROUTES = ["petroleum/sum/sndw", "petroleum/stoc/wstk", "petroleum/cons/wpsup", "
 UAS = [UA]
 
 
-def _fetch(url, key):
-    """One URL, trying a browser-style header set first. Returns (status, json or None, body text)."""
+def _fetch(url, key, label):
+    """One URL, up to 2 tries, 40 s each. Logs status and time (never the key). Returns (status, json or None, body text)."""
     last = (0, None, "")
-    for hdr in UAS:
-        for i in range(3):
+    for i in range(2):
+        t0 = time.time()
+        try:
+            req = urllib.request.Request(url, headers=UA)
+            with urllib.request.urlopen(req, timeout=40) as r:
+                txt = r.read().decode("utf-8", "replace")
+            log(f"  {label}: HTTP 200 in {time.time() - t0:.1f}s ({len(txt)} bytes)")
+            return (200, json.loads(txt), txt)
+        except urllib.error.HTTPError as e:
             try:
-                req = urllib.request.Request(url, headers=hdr)
-                with urllib.request.urlopen(req, timeout=60) as r:
-                    txt = r.read().decode("utf-8", "replace")
-                    return (200, json.loads(txt), txt)
-            except urllib.error.HTTPError as e:
-                try:
-                    body = e.read().decode("utf-8", "replace")[:300].replace(key, "[key]")
-                except Exception:
-                    body = ""
-                last = (e.code, None, body)
-                if e.code in (400, 401, 403, 404):
-                    break
-                time.sleep(5 * (i + 1))
-            except Exception as e:
-                last = (0, None, type(e).__name__)
-                time.sleep(5 * (i + 1))
+                body = e.read().decode("utf-8", "replace")[:300].replace(key, "[key]")
+            except Exception:
+                body = ""
+            log(f"  {label}: HTTP {e.code} in {time.time() - t0:.1f}s")
+            last = (e.code, None, body)
+            if e.code in (400, 401, 403, 404):
+                break
+            time.sleep(3)
+        except Exception as e:
+            log(f"  {label}: {type(e).__name__} after {time.time() - t0:.1f}s")
+            last = (0, None, type(e).__name__)
+            time.sleep(3)
     return last
 
 
@@ -103,24 +106,29 @@ def api_get(sid, key, local_dir):
         if not os.path.exists(p):
             return None
         return json.load(open(p))
-    st, js, body = _fetch(API.format(sid=sid) + "?api_key=" + key + "&length=5000", key)
-    if st == 200 and js is not None:
-        return js
-    first = (st, body)
-    # fallback: the standard v2 routes, which use the same series ids
+    log(f"{sid}:")
+    first = (0, "")
+    # EIA's standard v2 routes first (same series ids), then the older seriesid route
     for route in ROUTES:
         url = ("https://api.eia.gov/v2/" + route + "/data/?api_key=" + key + "&frequency=weekly&data[0]=value&facets[series][]=" + sid
                + "&sort[0][column]=period&sort[0][direction]=desc&length=5000")
-        st2, js2, body2 = _fetch(url, key)
-        if st2 == 200 and js2 and (js2.get("response", {}).get("data") or []):
-            log(f"{sid}: read from {route} (the seriesid route returned HTTP {first[0]})")
-            return js2
+        st, js, body = _fetch(url, key, route)
+        if st == 200 and js and (js.get("response", {}).get("data") or []):
+            return js
+        if st in (401, 403) and first[0] == 0:
+            first = (st, body)
+    st, js, body = _fetch(API.format(sid=sid) + "?api_key=" + key + "&length=5000", key, "seriesid")
+    if st == 200 and js is not None:
+        return js
+    if first[0] == 0:
+        first = (st, body)
     if first[0] in (401, 403):
         probe()
         raise Fail(f"EIA API refused the request (HTTP {first[0]}) for {sid}; key length {len(key)}; EIA said: {first[1]}", 2)
     if first[0] == 404:
         return None
     raise Fail(f"EIA API error HTTP {first[0]} for {sid}", 2)
+
 
 
 def parse(sid, payload):
