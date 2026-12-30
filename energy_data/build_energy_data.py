@@ -20,7 +20,7 @@ try:
 except Exception:  # Windows without the tzdata package: fixed Central standard offset (only used to pick today's date)
     CT = dt.timezone(dt.timedelta(hours=-6))
 API = "https://api.eia.gov/v2/seriesid/PET.{sid}.W"
-UA = {"User-Agent": "EmpowerAgEnergyHub/1.0 (public EIA data; contact empoweragtrading.com)"}
+UA = {}  # no custom User-Agent: EIA's web filter rejects unfamiliar ones; Python's own default is accepted
 START = "2010-01-01"
 
 # key, EIA series id, sector, kind, words that must appear in EIA's description, required
