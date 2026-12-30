@@ -1,9 +1,16 @@
 {
- "last_published": "2026-12-30T12:33:03-06:00",
+ "last_published": "2026-12-30T13:04:42-06:00",
  "warnings": [],
  "latest": {
   "eth_prod": "2026-12-25",
   "eth_stocks": "2026-12-25",
+  "eth_blend": "2026-12-25",
+  "eth_exports": "2026-12-25",
+  "eth_stk_r10": "2026-12-25",
+  "eth_stk_r20": "2026-12-25",
+  "eth_stk_r30": "2026-12-25",
+  "eth_stk_r40": "2026-12-25",
+  "eth_stk_r50": "2026-12-25",
   "dist_prod": "2026-12-25",
   "dist_stocks": "2026-12-25",
   "dist_price": "2026-12-28",
@@ -35,6 +42,76 @@
    "units": "MBBL",
    "latest": "2026-12-25",
    "latest_value": 25288.0,
+   "weeks": 865
+  },
+  "eth_blend": {
+   "eia_series": "W_EPOOXE_YIR_NUS_MBBLD",
+   "sector": "ethanol",
+   "kind": "demand",
+   "description": "U.S. Refiner and Blender Net Input of Fuel Ethanol (Thousand Barrels per Day)",
+   "units": "MBBL/D",
+   "latest": "2026-12-25",
+   "latest_value": 861.0,
+   "weeks": 865
+  },
+  "eth_exports": {
+   "eia_series": "W_EPOOXE_EEX_NUS-Z00_MBBLD",
+   "sector": "ethanol",
+   "kind": "exports",
+   "description": "U.S. Exports of Fuel Ethanol (Thousand Barrels per Day)",
+   "units": "MBBL/D",
+   "latest": "2026-12-25",
+   "latest_value": 164.0,
+   "weeks": 188
+  },
+  "eth_stk_r10": {
+   "eia_series": "W_EPOOXE_SAE_R10_MBBL",
+   "sector": "ethanol",
+   "kind": "stocks_region",
+   "description": "East Coast (PADD 1) Ending Stocks of Fuel Ethanol (Thousand Barrels)",
+   "units": "MBBL",
+   "latest": "2026-12-25",
+   "latest_value": 7271.0,
+   "weeks": 865
+  },
+  "eth_stk_r20": {
+   "eia_series": "W_EPOOXE_SAE_R20_MBBL",
+   "sector": "ethanol",
+   "kind": "stocks_region",
+   "description": "Midwest (PADD 2) Ending Stocks of Fuel Ethanol (Thousand Barrels)",
+   "units": "MBBL",
+   "latest": "2026-12-25",
+   "latest_value": 10249.0,
+   "weeks": 865
+  },
+  "eth_stk_r30": {
+   "eia_series": "W_EPOOXE_SAE_R30_MBBL",
+   "sector": "ethanol",
+   "kind": "stocks_region",
+   "description": "Gulf Coast (PADD 3) Ending Stocks of Fuel Ethanol (Thousand Barrels)",
+   "units": "MBBL",
+   "latest": "2026-12-25",
+   "latest_value": 4939.0,
+   "weeks": 865
+  },
+  "eth_stk_r40": {
+   "eia_series": "W_EPOOXE_SAE_R40_MBBL",
+   "sector": "ethanol",
+   "kind": "stocks_region",
+   "description": "Rocky Mountain (PADD 4) Ending Stocks of Fuel Ethanol (Thousand Barrels)",
+   "units": "MBBL",
+   "latest": "2026-12-25",
+   "latest_value": 363.0,
+   "weeks": 865
+  },
+  "eth_stk_r50": {
+   "eia_series": "W_EPOOXE_SAE_R50_MBBL",
+   "sector": "ethanol",
+   "kind": "stocks_region",
+   "description": "West Coast (PADD 5) Ending Stocks of Fuel Ethanol (Thousand Barrels)",
+   "units": "MBBL",
+   "latest": "2026-12-25",
+   "latest_value": 2466.0,
    "weeks": 865
   },
   "dist_prod": {
