@@ -1,0 +1,206 @@
+#!/usr/bin/env python3
+"""Energy Hub data job (public U.S. Energy Information Administration data).
+
+Reads weekly petroleum and ethanol series from the EIA open data API (free key, read only from the
+EIA_API_KEY environment variable, never written anywhere), checks them, and writes JSON into data/energy/:
+  energy_weekly.json   all series, weekly, from 2010 on
+  energy_status.json   last run time, latest week per series, warnings, EIA's own description of each series
+
+Series marked required must load and pass the checks or nothing is written (exit 1). Optional series are
+skipped with a warning when they fail, and the rest is still published. Exit codes: 0 = published or nothing new,
+1 = check failed (nothing written), 2 = could not reach the EIA API or the key was refused.
+Standard library only.
+"""
+import argparse, datetime as dt, json, os, re, sys, time
+import urllib.error, urllib.request
+from zoneinfo import ZoneInfo
+
+CT = ZoneInfo("America/Chicago")
+API = "https://api.eia.gov/v2/seriesid/PET.{sid}.W"
+UA = {"User-Agent": "EmpowerAgEnergyHub/1.0 (public EIA data; contact empoweragtrading.com)"}
+START = "2010-01-01"
+
+# key, EIA series id, sector, kind, words that must appear in EIA's description, required
+SERIES = [
+    ("eth_prod",   "W_EPOOXE_YOP_NUS_MBBLD", "ethanol",  "production", ["ethanol"],   True),
+    ("eth_stocks", "W_EPOOXE_SAE_NUS_MBBL",  "ethanol",  "stocks",     ["ethanol"],   True),
+    ("dist_prod",  "WDIRPUS2",               "diesel",   "production", ["distillate"], False),
+    ("dist_stocks","WDISTUS1",               "diesel",   "stocks",     ["distillate"], True),
+    ("dist_price", "EMD_EPD2D_PTE_NUS_DPG",  "diesel",   "price",      ["diesel"],     False),
+    ("gas_prod",   "WGFRPUS2",               "gasoline", "production", ["gasoline"],   False),
+    ("gas_stocks", "WGTSTUS1",               "gasoline", "stocks",     ["gasoline"],   False),
+    ("gas_supplied","WGFUPUS2",              "gasoline", "demand",     ["gasoline"],   False),
+    ("gas_price",  "EMM_EPMR_PTE_NUS_DPG",   "gasoline", "price",      ["gasoline"],   False),
+    ("crude_prod", "WCRFPUS2",               "crude",    "production", ["crude"],      False),
+    ("crude_stocks","WCESTUS1",              "crude",    "stocks",     ["crude"],      False),
+    ("crude_util", "WPULEUS3",               "crude",    "utilization",["utilization"],False),
+    ("crude_price","RWTC",                   "crude",    "price",      ["wti", "cushing"], False),
+]
+
+
+class Fail(Exception):
+    def __init__(self, msg, code=1):
+        super().__init__(msg)
+        self.code = code
+
+
+def log(*a):
+    print(*a, flush=True)
+
+
+def api_get(sid, key, local_dir):
+    if local_dir:
+        p = os.path.join(local_dir, f"PET_{sid}_W.json")
+        if not os.path.exists(p):
+            return None
+        return json.load(open(p))
+    url = API.format(sid=sid) + "?api_key=" + key + "&length=5000"
+    for i in range(5):
+        try:
+            req = urllib.request.Request(url, headers=UA)
+            with urllib.request.urlopen(req, timeout=60) as r:
+                return json.loads(r.read().decode("utf-8", "replace"))
+        except urllib.error.HTTPError as e:
+            if e.code in (401, 403):
+                raise Fail(f"EIA API refused the request (HTTP {e.code}); check the EIA_API_KEY secret", 2)
+            if e.code == 404:
+                return None
+            if i == 4:
+                raise Fail(f"EIA API error HTTP {e.code} for {sid}", 2)
+            time.sleep(5 * (i + 1))
+        except Exception as e:
+            if i == 4:
+                raise Fail(f"EIA API request failed for {sid}: {type(e).__name__}", 2)
+            time.sleep(5 * (i + 1))
+    return None
+
+
+def parse(sid, payload):
+    """Return (description, units, [(date, value)...]) sorted by date, or raise Fail."""
+    if not isinstance(payload, dict) or "response" not in payload:
+        raise Fail(f"{sid}: unexpected EIA response")
+    rows = payload["response"].get("data") or []
+    out, desc, units = {}, "", ""
+    for r in rows:
+        p = str(r.get("period", ""))[:10]
+        v = r.get("value")
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", p) or v in (None, "", "NA", "-", "--"):
+            continue
+        try:
+            fv = float(v)
+        except ValueError:
+            continue
+        out[p] = fv
+        desc = desc or str(r.get("series-description") or r.get("seriesDescription") or "")
+        units = units or str(r.get("units") or "")
+    if not out:
+        raise Fail(f"{sid}: no data rows")
+    return desc, units, sorted(out.items())
+
+
+def check(key, sid, words, desc, rows):
+    if desc and not all(w.lower() in desc.lower() for w in words[:1]) and not any(w.lower() in desc.lower() for w in words):
+        raise Fail(f"{key} ({sid}): EIA describes this series as '{desc}', which does not match what was expected ({'/'.join(words)})")
+    ds = [dt.date.fromisoformat(d) for d, _ in rows]
+    if len(set(ds)) != len(ds):
+        raise Fail(f"{key}: duplicate dates")
+    if any((b - a).days < 1 for a, b in zip(ds, ds[1:])):
+        raise Fail(f"{key}: dates out of order")
+    gaps = [(a, b) for a, b in zip(ds, ds[1:]) if (b - a).days > 14]
+    if gaps:
+        raise Fail(f"{key}: a gap of more than two weeks between {gaps[-1][0]} and {gaps[-1][1]}")
+    if any(v < 0 for _, v in rows) and key != "gas_supplied":
+        raise Fail(f"{key}: negative value")
+
+
+def run(args):
+    today = dt.date.fromisoformat(args.today) if args.today else dt.datetime.now(CT).date()
+    out_dir = args.out
+    os.makedirs(out_dir, exist_ok=True)
+    key = os.environ.get("EIA_API_KEY", "")
+    if not key and not args.api_dir:
+        raise Fail("EIA_API_KEY is not set (add it as a GitHub Actions secret)", 2)
+    prev = None
+    pp = os.path.join(out_dir, "energy_status.json")
+    if os.path.exists(pp):
+        prev = json.load(open(pp))
+    warnings, built, info = [], {}, {}
+    for k, sid, sector, kind, words, required in SERIES:
+        try:
+            payload = api_get(sid, key, args.api_dir)
+            if payload is None:
+                raise Fail(f"{k} ({sid}): series not found")
+            desc, units, rows = parse(sid, payload)
+            rows = [(d, v) for d, v in rows if d >= START]
+            if not rows:
+                raise Fail(f"{k}: no rows since {START}")
+            check(k, sid, words, desc, rows)
+            if (today - dt.date.fromisoformat(rows[-1][0])).days > 45:
+                raise Fail(f"{k}: latest week {rows[-1][0]} is more than 45 days old")
+        except Fail as e:
+            if e.code == 2 and "refused" in str(e):
+                raise
+            if required:
+                raise
+            warnings.append(f"{k}: skipped ({e})")
+            continue
+        built[k] = rows
+        info[k] = {"eia_series": sid, "sector": sector, "kind": kind, "description": desc, "units": units,
+                   "latest": rows[-1][0], "latest_value": rows[-1][1], "weeks": len(rows)}
+    if not any(v["sector"] == "ethanol" for v in info.values()):
+        raise Fail("no ethanol data")
+    latest = {k: v["latest"] for k, v in info.items()}
+    if prev and not args.force and prev.get("latest") == latest:
+        log("nothing new")
+        return 0
+    if prev and prev.get("latest"):
+        for k, d in latest.items():
+            if k in prev["latest"] and d < prev["latest"][k]:
+                raise Fail(f"{k}: latest week {d} is older than published {prev['latest'][k]}")
+        # published weeks must not disappear and recent values should not jump
+        old = None
+        op = os.path.join(out_dir, "energy_weekly.json")
+        if os.path.exists(op):
+            old = json.load(open(op))
+        if old:
+            for k, s in old.get("series", {}).items():
+                if k not in built:
+                    continue
+                newm = dict(built[k])
+                oldm = dict(zip(s["dates"], s["vals"]))
+                for d in list(oldm)[-12:]:
+                    if d not in newm:
+                        raise Fail(f"{k}: published week {d} disappeared")
+                    if oldm[d] and abs(newm[d] / oldm[d] - 1) > 0.25:
+                        warnings.append(f"{k}: {d} changed by more than 25% since the last run ({oldm[d]} to {newm[d]})")
+    now = dt.datetime.now(CT).isoformat(timespec="seconds")
+    weekly = {"updated": now, "updated_zone": "America/Chicago", "source": "U.S. Energy Information Administration (EIA)",
+              "series": {k: {"eia_series": info[k]["eia_series"], "sector": info[k]["sector"], "kind": info[k]["kind"],
+                             "units": info[k]["units"], "dates": [d for d, _ in rows], "vals": [v for _, v in rows]}
+                         for k, rows in built.items()}}
+    status = {"last_published": now, "warnings": warnings, "latest": latest, "series": info,
+              "checks": "dates ascending and no gap over two weeks; description matches the series; latest week not older than published; recent weeks not removed"}
+    json.dump(weekly, open(os.path.join(out_dir, "energy_weekly.json"), "w"), separators=(",", ":"))
+    json.dump(status, open(os.path.join(out_dir, "energy_status.json"), "w"), indent=1)
+    log(f"published {len(built)} series; latest {max(latest.values())}; warnings: {len(warnings)}")
+    for w in warnings:
+        log("WARNING:", w)
+    return 0
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--out", default="data/energy")
+    ap.add_argument("--api-dir", default=None, help="read PET_<id>_W.json from here instead of the API (tests)")
+    ap.add_argument("--today", default=None)
+    ap.add_argument("--force", action="store_true")
+    args = ap.parse_args()
+    try:
+        sys.exit(run(args))
+    except Fail as e:
+        print("FAILED:", e, file=sys.stderr)
+        sys.exit(e.code)
+
+
+if __name__ == "__main__":
+    main()
