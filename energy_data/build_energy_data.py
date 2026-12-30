@@ -62,7 +62,11 @@ def api_get(sid, key, local_dir):
                 return json.loads(r.read().decode("utf-8", "replace"))
         except urllib.error.HTTPError as e:
             if e.code in (401, 403):
-                raise Fail(f"EIA API refused the request (HTTP {e.code}); check the EIA_API_KEY secret", 2)
+                try:
+                    body = e.read().decode("utf-8", "replace")[:300].replace(key, "[key]")
+                except Exception:
+                    body = ""
+                raise Fail(f"EIA API refused the request (HTTP {e.code}) for {sid}; key length {len(key)}; EIA said: {body}", 2)
             if e.code == 404:
                 return None
             if i == 4:
@@ -117,7 +121,7 @@ def run(args):
     today = dt.date.fromisoformat(args.today) if args.today else dt.datetime.now(CT).date()
     out_dir = args.out
     os.makedirs(out_dir, exist_ok=True)
-    key = os.environ.get("EIA_API_KEY", "")
+    key = os.environ.get("EIA_API_KEY", "").strip().strip("\"'")
     if not key and not args.api_dir:
         raise Fail("EIA_API_KEY is not set (add it as a GitHub Actions secret)", 2)
     prev = None
