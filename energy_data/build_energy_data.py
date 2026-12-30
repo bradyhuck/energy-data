@@ -81,6 +81,23 @@ def _fetch(url, key):
     return last
 
 
+def probe():
+    """Only after a refusal: report which EIA web addresses this runner can reach (no key used)."""
+    for u in ["https://api.eia.gov/v2/", "https://www.eia.gov/opendata/bulk/PET.zip", "https://www.eia.gov/dnav/pet/hist_xls/WCESTUS1w.xls",
+              "https://www.eia.gov/dnav/pet/hist/LeafHandler.ashx?n=PET&s=WCESTUS1&f=W", "https://www.eia.gov/petroleum/supply/weekly/"]:
+        for hdr in UAS:
+            try:
+                req = urllib.request.Request(u, headers=hdr, method="GET")
+                with urllib.request.urlopen(req, timeout=30) as r:
+                    r.read(2000)
+                    log("PROBE", u, "->", r.status)
+            except urllib.error.HTTPError as e:
+                log("PROBE", u, "->", e.code)
+            except Exception as e:
+                log("PROBE", u, "->", type(e).__name__)
+            break
+
+
 def api_get(sid, key, local_dir):
     if local_dir:
         p = os.path.join(local_dir, f"PET_{sid}_W.json")
@@ -100,6 +117,7 @@ def api_get(sid, key, local_dir):
             log(f"{sid}: read from {route} (the seriesid route returned HTTP {first[0]})")
             return js2
     if first[0] in (401, 403):
+        probe()
         raise Fail(f"EIA API refused the request (HTTP {first[0]}) for {sid}; key length {len(key)}; EIA said: {first[1]}", 2)
     if first[0] == 404:
         return None
