@@ -2,6 +2,8 @@ name: Update energy data
 
 # Times are UTC (winter: Central time plus 6 hours). Wednesday and Thursday catch the EIA weekly petroleum report
 # (Wednesday 9:30 AM Central, Thursday in holiday weeks); Monday and Tuesday catch the weekly retail fuel prices.
+# Runs on a self-hosted runner (Brady's Windows computer) because EIA blocks GitHub's own servers. If the computer is off, GitHub holds
+# the job until the runner is back online (up to 24 hours). There are no pull request triggers, so outside code never runs on it.
 # A run that finds nothing new commits nothing. When daylight time starts (Sunday Mar 14, 2027), move every hour back by one.
 on:
   schedule:
@@ -27,20 +29,20 @@ concurrency:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
       - name: Build energy data
+        shell: bash
         env:
           EIA_API_KEY: ${{ secrets.EIA_API_KEY }}
         run: |
           ARGS="--out data/energy"
           if [ "${{ github.event.inputs.force }}" = "true" ]; then ARGS="$ARGS --force"; fi
-          python energy_data/build_energy_data.py $ARGS
+          PY=$(command -v python || command -v python3 || echo "py -3")
+          $PY energy_data/build_energy_data.py $ARGS
       - name: Commit data
+        shell: bash
         run: |
           git config user.name "energy-data-bot"
           git config user.email "energy-data-bot@users.noreply.github.com"
