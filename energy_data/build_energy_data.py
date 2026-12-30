@@ -15,7 +15,10 @@ import argparse, datetime as dt, json, os, re, sys, time
 import urllib.error, urllib.request
 from zoneinfo import ZoneInfo
 
-CT = ZoneInfo("America/Chicago")
+try:
+    CT = ZoneInfo("America/Chicago")
+except Exception:  # Windows without the tzdata package: fixed Central standard offset (only used to pick today's date)
+    CT = dt.timezone(dt.timedelta(hours=-6))
 API = "https://api.eia.gov/v2/seriesid/PET.{sid}.W"
 UA = {"User-Agent": "EmpowerAgEnergyHub/1.0 (public EIA data; contact empoweragtrading.com)"}
 START = "2010-01-01"
@@ -49,11 +52,7 @@ def log(*a):
 
 
 ROUTES = ["petroleum/sum/sndw", "petroleum/stoc/wstk", "petroleum/cons/wpsup", "petroleum/pnp/wiup", "petroleum/pri/gnd", "petroleum/pri/spt"]
-UAS = [
-    {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
-     "Accept": "application/json,text/plain,*/*", "Accept-Language": "en-US,en;q=0.9"},
-    UA,
-]
+UAS = [UA]
 
 
 def _fetch(url, key):
