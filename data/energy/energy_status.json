@@ -1,20 +1,20 @@
 {
- "last_published": "2026-12-30T12:12:08-06:00",
+ "last_published": "2026-12-30T12:33:03-06:00",
  "warnings": [],
  "latest": {
-  "eth_prod": "2026-12-18",
-  "eth_stocks": "2026-12-18",
-  "dist_prod": "2026-12-18",
-  "dist_stocks": "2026-12-18",
+  "eth_prod": "2026-12-25",
+  "eth_stocks": "2026-12-25",
+  "dist_prod": "2026-12-25",
+  "dist_stocks": "2026-12-25",
   "dist_price": "2026-12-28",
-  "gas_prod": "2026-12-18",
-  "gas_stocks": "2026-12-18",
-  "gas_supplied": "2026-12-18",
+  "gas_prod": "2026-12-25",
+  "gas_stocks": "2026-12-25",
+  "gas_supplied": "2026-12-25",
   "gas_price": "2026-12-28",
-  "crude_prod": "2026-12-18",
-  "crude_stocks": "2026-12-18",
-  "crude_util": "2026-12-18",
-  "crude_price": "2026-12-11"
+  "crude_prod": "2026-12-25",
+  "crude_stocks": "2026-12-25",
+  "crude_util": "2026-12-25",
+  "crude_price": "2026-12-25"
  },
  "series": {
   "eth_prod": {
@@ -23,9 +23,9 @@
    "kind": "production",
    "description": "U.S. Oxygenate Plant Production of Fuel Ethanol (Thousand Barrels per Day)",
    "units": "MBBL/D",
-   "latest": "2026-12-18",
-   "latest_value": 1190.0,
-   "weeks": 864
+   "latest": "2026-12-25",
+   "latest_value": 1125.0,
+   "weeks": 865
   },
   "eth_stocks": {
    "eia_series": "W_EPOOXE_SAE_NUS_MBBL",
@@ -33,9 +33,9 @@
    "kind": "stocks",
    "description": "U.S. Ending Stocks of Fuel Ethanol (Thousand Barrels)",
    "units": "MBBL",
-   "latest": "2026-12-18",
-   "latest_value": 24580.0,
-   "weeks": 864
+   "latest": "2026-12-25",
+   "latest_value": 25288.0,
+   "weeks": 865
   },
   "dist_prod": {
    "eia_series": "WDIRPUS2",
@@ -43,9 +43,9 @@
    "kind": "production",
    "description": "U.S. Refiner and Blender Net Production of Distillate Fuel Oil (Thousand Barrels per Day)",
    "units": "MBBL/D",
-   "latest": "2026-12-18",
-   "latest_value": 5519.0,
-   "weeks": 886
+   "latest": "2026-12-25",
+   "latest_value": 5491.0,
+   "weeks": 887
   },
   "dist_stocks": {
    "eia_series": "WDISTUS1",
@@ -53,9 +53,9 @@
    "kind": "stocks",
    "description": "U.S. Ending Stocks of Distillate Fuel Oil (Thousand Barrels)",
    "units": "MBBL",
-   "latest": "2026-12-18",
-   "latest_value": 115001.0,
-   "weeks": 886
+   "latest": "2026-12-25",
+   "latest_value": 119384.0,
+   "weeks": 887
   },
   "dist_price": {
    "eia_series": "EMD_EPD2D_PTE_NUS_DPG",
@@ -73,9 +73,9 @@
    "kind": "production",
    "description": "U.S. Refiner and Blender Adjusted Net Production of Finished Motor Gasoline (Thousand Barrels per Day)",
    "units": "MBBL/D",
-   "latest": "2026-12-18",
-   "latest_value": 9379.0,
-   "weeks": 886
+   "latest": "2026-12-25",
+   "latest_value": 9475.0,
+   "weeks": 887
   },
   "gas_stocks": {
    "eia_series": "WGTSTUS1",
@@ -83,9 +83,9 @@
    "kind": "stocks",
    "description": "U.S. Ending Stocks of Total Gasoline (Thousand Barrels)",
    "units": "MBBL",
-   "latest": "2026-12-18",
-   "latest_value": 227221.0,
-   "weeks": 886
+   "latest": "2026-12-25",
+   "latest_value": 226758.0,
+   "weeks": 887
   },
   "gas_supplied": {
    "eia_series": "WGFUPUS2",
@@ -93,9 +93,9 @@
    "kind": "demand",
    "description": "U.S. Product Supplied of Finished Motor Gasoline (Thousand Barrels per Day)",
    "units": "MBBL/D",
-   "latest": "2026-12-18",
-   "latest_value": 8854.0,
-   "weeks": 886
+   "latest": "2026-12-25",
+   "latest_value": 8672.0,
+   "weeks": 887
   },
   "gas_price": {
    "eia_series": "EMM_EPMR_PTE_NUS_DPG",
@@ -113,9 +113,9 @@
    "kind": "production",
    "description": "U.S. Field Production of Crude Oil (Thousand Barrels per Day)",
    "units": "MBBL/D",
-   "latest": "2026-12-18",
-   "latest_value": 14194.0,
-   "weeks": 886
+   "latest": "2026-12-25",
+   "latest_value": 14156.0,
+   "weeks": 887
   },
   "crude_stocks": {
    "eia_series": "WCESTUS1",
@@ -123,9 +123,9 @@
    "kind": "stocks",
    "description": "U.S. Ending Stocks excluding SPR of Crude Oil (Thousand Barrels)",
    "units": "MBBL",
-   "latest": "2026-12-18",
-   "latest_value": 423309.0,
-   "weeks": 886
+   "latest": "2026-12-25",
+   "latest_value": 428269.0,
+   "weeks": 887
   },
   "crude_util": {
    "eia_series": "WPULEUS3",
@@ -133,9 +133,9 @@
    "kind": "utilization",
    "description": "U.S. Percent Utilization of Refinery Operable Capacity",
    "units": "%",
-   "latest": "2026-12-18",
-   "latest_value": 98.2,
-   "weeks": 886
+   "latest": "2026-12-25",
+   "latest_value": 97.3,
+   "weeks": 887
   },
   "crude_price": {
    "eia_series": "RWTC",
@@ -143,9 +143,9 @@
    "kind": "price",
    "description": "Cushing, OK WTI Spot Price FOB (Dollars per Barrel)",
    "units": "$/BBL",
-   "latest": "2026-12-11",
-   "latest_value": 82.89,
-   "weeks": 885
+   "latest": "2026-12-25",
+   "latest_value": 84.58,
+   "weeks": 887
   }
  },
  "checks": "dates ascending and no gap over two weeks; description matches the series; latest week not older than published; recent weeks not removed"
