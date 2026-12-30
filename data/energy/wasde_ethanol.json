@@ -1,0 +1,10 @@
+{
+  "updated": "2026-12-30",
+  "source": "USDA WASDE, approved December 10, 2026",
+  "marketing_year": "2026/27",
+  "marketing_year_start": "2026-09-01",
+  "wasde_month": "December 2026",
+  "corn_for_ethanol_mil_bu": 5650,
+  "gal_per_bu": 2.9,
+  "denaturant_share": 0.025
+}
