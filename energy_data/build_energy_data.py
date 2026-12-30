@@ -27,6 +27,13 @@ START = "2010-01-01"
 SERIES = [
     ("eth_prod",   "W_EPOOXE_YOP_NUS_MBBLD", "ethanol",  "production", ["ethanol"],   True),
     ("eth_stocks", "W_EPOOXE_SAE_NUS_MBBL",  "ethanol",  "stocks",     ["ethanol"],   True),
+    ("eth_blend",  "W_EPOOXE_YIR_NUS_MBBLD", "ethanol",  "demand",     ["ethanol"],   False),
+    ("eth_exports","W_EPOOXE_EEX_NUS-Z00_MBBLD", "ethanol", "exports",   ["ethanol"],   False),
+    ("eth_stk_r10","W_EPOOXE_SAE_R10_MBBL",  "ethanol",  "stocks_region", ["ethanol"], False),
+    ("eth_stk_r20","W_EPOOXE_SAE_R20_MBBL",  "ethanol",  "stocks_region", ["ethanol"], False),
+    ("eth_stk_r30","W_EPOOXE_SAE_R30_MBBL",  "ethanol",  "stocks_region", ["ethanol"], False),
+    ("eth_stk_r40","W_EPOOXE_SAE_R40_MBBL",  "ethanol",  "stocks_region", ["ethanol"], False),
+    ("eth_stk_r50","W_EPOOXE_SAE_R50_MBBL",  "ethanol",  "stocks_region", ["ethanol"], False),
     ("dist_prod",  "WDIRPUS2",               "diesel",   "production", ["distillate"], False),
     ("dist_stocks","WDISTUS1",               "diesel",   "stocks",     ["distillate"], True),
     ("dist_price", "EMD_EPD2D_PTE_NUS_DPG",  "diesel",   "price",      ["diesel"],     False),
