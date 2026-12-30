@@ -56,13 +56,13 @@ UAS = [UA]
 
 
 def _fetch(url, key, label):
-    """One URL, up to 2 tries, 40 s each. Logs status and time (never the key). Returns (status, json or None, body text)."""
+    """One URL, up to 2 tries, 90 s each. Logs status and time (never the key). Returns (status, json or None, body text)."""
     last = (0, None, "")
     for i in range(2):
         t0 = time.time()
         try:
             req = urllib.request.Request(url, headers=UA)
-            with urllib.request.urlopen(req, timeout=40) as r:
+            with urllib.request.urlopen(req, timeout=90) as r:
                 txt = r.read().decode("utf-8", "replace")
             log(f"  {label}: HTTP 200 in {time.time() - t0:.1f}s ({len(txt)} bytes)")
             return (200, json.loads(txt), txt)
@@ -108,18 +108,20 @@ def api_get(sid, key, local_dir):
         return json.load(open(p))
     log(f"{sid}:")
     first = (0, "")
-    # EIA's standard v2 routes first (same series ids), then the older seriesid route
+    # the older seriesid route first (usually quick), then EIA's standard v2 routes (same series ids)
+    st, js, body = _fetch(API.format(sid=sid) + "?api_key=" + key + "&length=5000", key, "seriesid")
+    if st == 200 and js is not None and (js.get("response", {}).get("data") or []):
+        return js
+    if st in (401, 403):
+        first = (st, body)
     for route in ROUTES:
         url = ("https://api.eia.gov/v2/" + route + "/data/?api_key=" + key + "&frequency=weekly&data[0]=value&facets[series][]=" + sid
-               + "&sort[0][column]=period&sort[0][direction]=desc&length=5000")
-        st, js, body = _fetch(url, key, route)
-        if st == 200 and js and (js.get("response", {}).get("data") or []):
-            return js
-        if st in (401, 403) and first[0] == 0:
-            first = (st, body)
-    st, js, body = _fetch(API.format(sid=sid) + "?api_key=" + key + "&length=5000", key, "seriesid")
-    if st == 200 and js is not None:
-        return js
+               + "&start=" + START + "&sort[0][column]=period&sort[0][direction]=desc&length=5000")
+        st2, js2, body2 = _fetch(url, key, route)
+        if st2 == 200 and js2 and (js2.get("response", {}).get("data") or []):
+            return js2
+        if st2 in (401, 403) and first[0] == 0:
+            first = (st2, body2)
     if first[0] == 0:
         first = (st, body)
     if first[0] in (401, 403):
