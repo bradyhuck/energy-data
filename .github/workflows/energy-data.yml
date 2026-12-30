@@ -1,13 +1,16 @@
 name: Update energy data
 
 # Times are UTC (winter: Central time plus 6 hours). Wednesday and Thursday catch the EIA weekly petroleum report
-# (Wednesday 9:30 AM Central, Thursday in holiday weeks); Monday and Tuesday catch the weekly retail fuel prices.
+# (Wednesday 9:30 AM Central, Thursday in holiday weeks); EIA's data service can trail the report by hours, so there are afternoon
+# and next-morning catch-up runs too; Monday and Tuesday catch the weekly retail fuel prices.
+# Each run also checks USDA's monthly WASDE text file for the corn-for-ethanol number (same method as the export jobs).
 # A run that finds nothing new commits nothing. When daylight time starts (Sunday Mar 14, 2027), move every hour back by one.
 on:
   schedule:
     - cron: '35,50 15 * * 3,4'
     - cron: '5,35 16 * * 3,4'
-    - cron: '17 18 * * 3,4'
+    - cron: '17 18,20,22 * * 3,4'
+    - cron: '17 13 * * 4,5'
     - cron: '17 17 * * 1,2'
     - cron: '17 18 * * 1,2'
     - cron: '17 19 * * 1,2'
@@ -40,6 +43,9 @@ jobs:
           ARGS="--out data/energy"
           if [ "${{ github.event.inputs.force }}" = "true" ]; then ARGS="$ARGS --force"; fi
           python energy_data/build_energy_data.py $ARGS
+      - name: Read WASDE corn for ethanol
+        continue-on-error: true
+        run: python energy_data/build_wasde_ethanol.py --out data/energy/wasde_ethanol.json
       - name: Commit data
         run: |
           git config user.name "energy-data-bot"
