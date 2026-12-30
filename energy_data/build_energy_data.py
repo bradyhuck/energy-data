@@ -100,6 +100,25 @@ def probe():
             break
 
 
+def _newest(js):
+    ds = [str(r.get("period", ""))[:10] for r in (js.get("response", {}).get("data") or []) if r.get("value") not in (None, "", "NA", "-", "--")]
+    return max(ds) if ds else ""
+
+
+def _stale(sid, newest):
+    """True when a weekly-report series is older than the most recent Friday that is at least 5 days back (the week EIA reports on Wednesday)."""
+    if sid in PRICE_IDS or not newest:
+        return False
+    today = dt.datetime.now(dt.timezone.utc).date()
+    d = today - dt.timedelta(days=5)
+    while d.weekday() != 4:
+        d -= dt.timedelta(days=1)
+    return newest < d.isoformat()
+
+
+PRICE_IDS = {"EMD_EPD2D_PTE_NUS_DPG", "EMM_EPMR_PTE_NUS_DPG", "RWTC"}
+
+
 def api_get(sid, key, local_dir):
     if local_dir:
         p = os.path.join(local_dir, f"PET_{sid}_W.json")
@@ -110,8 +129,14 @@ def api_get(sid, key, local_dir):
     first = (0, "")
     # the older seriesid route first (usually quick), then EIA's standard v2 routes (same series ids)
     st, js, body = _fetch(API.format(sid=sid) + "?api_key=" + key + "&length=5000", key, "seriesid")
+    best = None
     if st == 200 and js is not None and (js.get("response", {}).get("data") or []):
-        return js
+        best = js
+        nw = _newest(js)
+        log(f"  seriesid newest week: {nw}")
+        if not _stale(sid, nw):
+            return js
+        log("  seriesid looks behind the latest EIA report; checking EIA's standard routes too")
     if st in (401, 403):
         first = (st, body)
     for route in ROUTES:
@@ -119,9 +144,17 @@ def api_get(sid, key, local_dir):
                + "&start=" + START + "&sort[0][column]=period&sort[0][direction]=desc&length=5000")
         st2, js2, body2 = _fetch(url, key, route)
         if st2 == 200 and js2 and (js2.get("response", {}).get("data") or []):
-            return js2
+            n2 = _newest(js2)
+            log(f"  {route} newest week: {n2}")
+            if best is None or n2 > _newest(best):
+                best = js2
+            if not _stale(sid, n2):
+                return best
+            continue
         if st2 in (401, 403) and first[0] == 0:
             first = (st2, body2)
+    if best is not None:
+        return best
     if first[0] == 0:
         first = (st, body)
     if first[0] in (401, 403):
