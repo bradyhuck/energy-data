@@ -33,27 +33,23 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Build energy data
-        shell: powershell
+        shell: cmd
         env:
           EIA_API_KEY: ${{ secrets.EIA_API_KEY }}
         run: |
-          $a = @('--out', 'data/energy')
-          if ('${{ github.event.inputs.force }}' -eq 'true') { $a += '--force' }
-          $py = Join-Path $env:LOCALAPPDATA 'Python\bin\python.exe'
-          if (-not (Test-Path $py)) { $py = 'python' }
-          & $py energy_data/build_energy_data.py @a
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          set "ARGS=--out data/energy"
+          if "${{ github.event.inputs.force }}"=="true" set "ARGS=%ARGS% --force"
+          set "PY=%LOCALAPPDATA%\Python\bin\python.exe"
+          if not exist "%PY%" set "PY=python"
+          "%PY%" energy_data/build_energy_data.py %ARGS%
       - name: Commit data
-        shell: powershell
+        shell: cmd
         run: |
-          git config user.name "energy-data-bot"
-          git config user.email "energy-data-bot@users.noreply.github.com"
-          git add data/energy
+          git config user.name "energy-data-bot" || exit /b 1
+          git config user.email "energy-data-bot@users.noreply.github.com" || exit /b 1
+          git add data/energy || exit /b 1
           git diff --cached --quiet
-          if ($LASTEXITCODE -eq 0) { Write-Output 'No changes'; exit 0 }
-          git commit -m "Energy data update"
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          git pull --rebase
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if %errorlevel%==0 (echo No changes & exit /b 0)
+          git commit -m "Energy data update" || exit /b 1
+          git pull --rebase || exit /b 1
           git push
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
