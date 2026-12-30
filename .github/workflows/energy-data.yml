@@ -1,0 +1,51 @@
+name: Update energy data
+
+# Times are UTC (winter: Central time plus 6 hours). Wednesday and Thursday catch the EIA weekly petroleum report
+# (Wednesday 9:30 AM Central, Thursday in holiday weeks); Monday and Tuesday catch the weekly retail fuel prices.
+# A run that finds nothing new commits nothing. When daylight time starts (Sunday Mar 14, 2027), move every hour back by one.
+on:
+  schedule:
+    - cron: '35,50 15 * * 3,4'
+    - cron: '5,35 16 * * 3,4'
+    - cron: '17 18 * * 3,4'
+    - cron: '17 17 * * 1,2'
+    - cron: '17 18 * * 1,2'
+    - cron: '17 19 * * 1,2'
+    - cron: '17 22 * * 1,2'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: 'Rebuild even if no new week is found'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: energy-data
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build energy data
+        env:
+          EIA_API_KEY: ${{ secrets.EIA_API_KEY }}
+        run: |
+          ARGS="--out data/energy"
+          if [ "${{ github.event.inputs.force }}" = "true" ]; then ARGS="$ARGS --force"; fi
+          python energy_data/build_energy_data.py $ARGS
+      - name: Commit data
+        run: |
+          git config user.name "energy-data-bot"
+          git config user.email "energy-data-bot@users.noreply.github.com"
+          git add data/energy
+          if git diff --cached --quiet; then echo "No changes"; exit 0; fi
+          git commit -m "Energy data update"
+          git pull --rebase
+          git push
